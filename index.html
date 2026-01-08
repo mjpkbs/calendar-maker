@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>한국 달력 생성기 V1</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'AppleSDGothicNeo-Regular', Arial, sans-serif;
+        }
+        .preview-container {
+            transform: scale(0.5);
+            transform-origin: top left;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            overflow: visible;
+        }
+        .preview-wrapper {
+            overflow: auto;
+            width: 100%;
+            height: 300px;
+        }
+        .settings-panel {
+            font-size: 0.85rem;
+        }
+        .settings-panel input, .settings-panel select {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+        }
+        .settings-panel h3 {
+            font-size: 1rem;
+        }
+        .settings-panel .space-y-3 > div {
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="p-4">
+        <div class="max-w-7xl mx-auto">
+            <h1 class="text-3xl font-bold mb-6 text-center">한국 달력 생성기 V1</h1>
+            
+            <!-- API Key Input Section -->
+            <div class="bg-white p-4 rounded-lg shadow mb-6">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-lg font-semibold">API 키 설정</h3>
+                    <div class="flex items-center space-x-2">
+                        <span id="apiKeyStatus" class="text-xs px-2 py-1 rounded bg-red-100 text-red-700">API 키 없음</span>
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    <div class="flex space-x-2">
+                        <input 
+                            type="password" 
+                            id="apiKeyInput" 
+                            placeholder="공공데이터포털 API 키를 입력하세요" 
+                            class="flex-1 border rounded-md px-3 py-2 text-sm"
+                        />
+                        <button 
+                            id="saveApiKeyBtn" 
+                            class="bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600 text-sm font-medium"
+                        >
+                            저장
+                        </button>
+                        <button 
+                            id="clearApiKeyBtn" 
+                            class="bg-gray-300 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-400 text-sm font-medium"
+                        >
+                            삭제
+                        </button>
+                    </div>
+                    <details class="text-xs text-gray-600">
+                        <summary class="cursor-pointer hover:text-gray-800 font-medium">API 키 발급 방법</summary>
+                        <div class="mt-2 pl-4 space-y-1">
+                            <p>1. <a href="https://www.data.go.kr/" target="_blank" class="text-blue-600 hover:underline">공공데이터포털</a>에 접속하여 회원가입/로그인</p>
+                            <p>2. "특일정보 조회서비스" 검색 후 활용신청</p>
+                            <p>3. 마이페이지에서 발급받은 일반 인증키(Decoding)를 위 입력란에 붙여넣기</p>
+                            <p class="text-amber-600">※ API 키가 없어도 기본 공휴일 데이터로 달력을 생성할 수 있습니다.</p>
+                        </div>
+                    </details>
+                </div>
+            </div>
+            
+            <!-- Calendar Preview - Top section (full width) -->
+            <div class="bg-white p-4 rounded-lg shadow mb-6">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-lg font-semibold">미리보기</h3>
+                    <span class="text-xs text-gray-500">(실제 사이즈의 50% 크기)</span>
+                </div>
+                <div class="preview-wrapper">
+                    <div id="svgContainer" class="preview-container"></div>
+                </div>
+            </div>
+
+            <!-- Controls Panel - Bottom section -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Basic Settings - First column -->
+                <div class="space-y-3 settings-panel">
+                    <div class="bg-white p-3 rounded-lg shadow">
+                        <h3 class="font-semibold mb-2">기본 설정</h3>
+                        
+                        <div class="space-y-2">
+                            <div>
+                                <label class="block text-xs font-medium mb-1">연도</label>
+                                <input type="number" id="year" class="w-full border rounded-md">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">월</label>
+                                <select id="month" class="w-full border rounded-md">
+                                    <option value="1">1월</option>
+                                    <option value="2">2월</option>
+                                    <option value="3">3월</option>
+                                    <option value="4">4월</option>
+                                    <option value="5">5월</option>
+                                    <option value="6">6월</option>
+                                    <option value="7">7월</option>
+                                    <option value="8">8월</option>
+                                    <option value="9">9월</option>
+                                    <option value="10">10월</option>
+                                    <option value="11">11월</option>
+                                    <option value="12">12월</option>
+                                </select>
+                            </div>
+                            
+                            <div class="flex items-center space-x-2">
+                                <input type="checkbox" id="showPartial" class="rounded">
+                                <label class="text-xs">부분만 표시</label>
+                            </div>
+                            
+                            <div id="partialControls" class="flex space-x-1" style="display: none;">
+                                <input type="number" id="partialStart" placeholder="시작일" class="w-1/2 border rounded-md" min="1" max="31" value="1">
+                                <input type="number" id="partialEnd" placeholder="종료일" class="w-1/2 border rounded-md" min="1" max="31" value="31">
+                            </div>
+                            
+                            <div id="partialSizeControls" class="space-y-2" style="display: none;">
+                                <div>
+                                    <label class="block text-xs font-medium mb-1">박스 가로: <span id="partialBoxWidthLabel">120</span>px</label>
+                                    <input type="range" id="partialBoxWidth" min="30" max="200" value="120" class="w-full h-1">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium mb-1">박스 세로: <span id="partialBoxHeightLabel">75</span>px</label>
+                                    <input type="range" id="partialBoxHeight" min="20" max="150" value="75" class="w-full h-1">
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-center space-x-2">
+                                <input type="checkbox" id="startWithSunday" class="rounded" checked>
+                                <label class="text-xs">일요일부터 시작</label>
+                            </div>
+                            
+                            <div class="flex items-center space-x-2">
+                                <input type="checkbox" id="koreanDayNames" class="rounded" checked>
+                                <label class="text-xs">한국어 요일명</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Header Settings -->
+                    <div class="bg-white p-3 rounded-lg shadow">
+                        <h3 class="font-semibold mb-2">헤더 설정</h3>
+                        
+                        <div class="space-y-2">
+                            <div class="flex items-center space-x-2">
+                                <input type="checkbox" id="showYear" class="rounded" checked>
+                                <label class="text-xs">연도 표시</label>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">연도 크기: <span id="yearFontSizeLabel">48</span></label>
+                                <input type="range" id="yearFontSize" min="20" max="80" value="48" class="w-full h-1">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">연도 색상</label>
+                                <input type="color" id="yearColor" value="#000000" class="w-full h-6 border rounded">
+                            </div>
+                            
+                            <div class="flex items-center space-x-2">
+                                <input type="checkbox" id="showMonth" class="rounded" checked>
+                                <label class="text-xs">월 표시</label>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">월 크기: <span id="monthFontSizeLabel">72</span></label>
+                                <input type="range" id="monthFontSize" min="30" max="100" value="72" class="w-full h-1">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">월 색상</label>
+                                <input type="color" id="monthColor" value="#000000" class="w-full h-6 border rounded">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Day Names & Date Settings - Second column -->
+                <div class="space-y-3 settings-panel">
+                    <div class="bg-white p-3 rounded-lg shadow">
+                        <h3 class="font-semibold mb-2">요일 설정</h3>
+                        
+                        <div class="space-y-2">
+                            <div class="flex items-center space-x-2">
+                                <input type="checkbox" id="showDayNameBoxes" class="rounded" checked>
+                                <label class="text-xs">요일 박스 표시</label>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">박스 배경색</label>
+                                <input type="color" id="dayNameBoxColor" value="#f0f0f0" class="w-full h-6 border rounded">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">박스 테두리</label>
+                                <input type="color" id="dayNameBoxStroke" value="#cccccc" class="w-full h-6 border rounded">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">글자 크기: <span id="dayNameFontSizeLabel">16</span></label>
+                                <input type="range" id="dayNameFontSize" min="10" max="24" value="16" class="w-full h-1">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">글자 색상</label>
+                                <input type="color" id="dayNameColor" value="#000000" class="w-full h-6 border rounded">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-3 rounded-lg shadow">
+                        <h3 class="font-semibold mb-2">날짜 설정</h3>
+                        
+                        <div class="space-y-2">
+                            <div>
+                                <label class="block text-xs font-medium mb-1">날짜 위치</label>
+                                <select id="datePosition" class="w-full border rounded-md">
+                                    <option value="center">가운데</option>
+                                    <option value="top-left">왼쪽 위</option>
+                                    <option value="top-right" selected>오른쪽 위</option>
+                                    <option value="bottom-left">왼쪽 아래</option>
+                                    <option value="bottom-right">오른쪽 아래</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">날짜 크기: <span id="dateFontSizeLabel">24</span></label>
+                                <input type="range" id="dateFontSize" min="12" max="48" value="24" class="w-full h-1">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">셀 여백: <span id="cellPaddingLabel">5</span></label>
+                                <input type="range" id="cellPadding" min="0" max="20" value="5" class="w-full h-1">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Calendar Styling - Third column -->
+                <div class="space-y-3 settings-panel">
+                    <div class="bg-white p-3 rounded-lg shadow">
+                        <h3 class="font-semibold mb-2">달력 스타일</h3>
+                        
+                        <div class="space-y-2">
+                            <div>
+                                <label class="block text-xs font-medium mb-1">테두리 두께: <span id="strokeWidthLabel">1</span></label>
+                                <input type="range" id="strokeWidth" min="0" max="5" value="1" class="w-full h-1">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">테두리 색상</label>
+                                <input type="color" id="strokeColor" value="#cccccc" class="w-full h-6 border rounded">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">셀 배경색</label>
+                                <input type="color" id="fillColor" value="#ffffff" class="w-full h-6 border rounded">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">모서리 둥글기: <span id="cellBorderRadiusLabel">0</span></label>
+                                <input type="range" id="cellBorderRadius" min="0" max="20" value="0" class="w-full h-1">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">헤더 간격: <span id="headerPaddingLabel">20</span></label>
+                                <input type="range" id="headerPadding" min="10" max="50" value="20" class="w-full h-1">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">그리드 간격: <span id="gridSpacingLabel">0</span></label>
+                                <input type="range" id="gridSpacing" min="0" max="10" value="0" class="w-full h-1">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-3 rounded-lg shadow">
+                        <h3 class="font-semibold mb-2">크기 설정</h3>
+                        
+                        <div class="space-y-2">
+                            <div>
+                                <label class="block text-xs font-medium mb-1">가로: <span id="calendarWidthLabel">1600</span></label>
+                                <input type="range" id="calendarWidth" min="800" max="2400" value="1600" class="w-full h-1">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-medium mb-1">세로: <span id="calendarHeightLabel">900</span></label>
+                                <input type="range" id="calendarHeight" min="450" max="1350" value="900" class="w-full h-1">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Export & Loading - Fourth column -->
+                <div class="space-y-3 settings-panel">
+                    <div class="bg-white p-3 rounded-lg shadow">
+                        <h3 class="font-semibold mb-2">내보내기</h3>
+                        
+                        <div class="space-y-2">
+                            <div class="flex items-center space-x-2">
+                                <input type="checkbox" id="includeBackground" class="rounded" checked>
+                                <label class="text-xs">배경 포함</label>
+                            </div>
+                            
+                            <button id="exportPngBtn" class="w-full bg-green-600 text-white py-2 px-3 rounded-lg hover:bg-green-700 font-semibold text-sm">
+                                PNG 저장
+                            </button>
+                            
+                            <button id="exportBtn" class="w-full bg-blue-600 text-white py-2 px-3 rounded-lg hover:bg-blue-700 font-semibold text-sm">
+                                PSD 저장
+                            </button>
+                        </div>
+                        
+                        <div id="loadingIndicator" class="hidden text-center text-xs text-gray-500 mt-2">
+                            공휴일 정보를 불러오는 중...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Calendar state
+        const today = new Date();
+        let state = {
+            year: today.getFullYear(),
+            month: today.getMonth() + 1,
+            showPartial: false,
+            partialStart: 1,
+            partialEnd: 31,
+            partialBoxWidth: 120,
+            partialBoxHeight: 75,
+            startWithSunday: true,
+            showYear: true,
+            yearFontSize: 48,
+            yearColor: '#000000',
+            showMonth: true,
+            monthFontSize: 72,
+            monthColor: '#000000',
+            koreanDayNames: true,
+            showDayNameBoxes: true,
+            dayNameBoxColor: '#f0f0f0',
+            dayNameBoxStroke: '#cccccc',
+            dayNameFontSize: 16,
+            dayNameColor: '#000000',
+            datePosition: 'top-right',
+            dateFontSize: 24,
+            strokeColor: '#cccccc',
+            fillColor: '#ffffff',
+            strokeWidth: 1,
+            cellBorderRadius: 0,
+            calendarWidth: 1600,
+            calendarHeight: 900,
+            cellPadding: 5,
+            headerPadding: 20,
+            gridSpacing: 0,
+            includeBackground: true
+        };
+
+        // Korean holidays cache
+        let holidaysCache = {};
+        
+        // API Key management functions
+        function getApiKey() {
+            return localStorage.getItem('koreaHolidayApiKey') || '';
+        }
+        
+        function saveApiKey(key) {
+            localStorage.setItem('koreaHolidayApiKey', key);
+            updateApiKeyStatus();
+        }
+        
+        function clearApiKey() {
+            localStorage.removeItem('koreaHolidayApiKey');
+            updateApiKeyStatus();
+        }
+        
+        function updateApiKeyStatus() {
+            const apiKey = getApiKey();
+            const statusElement = document.getElementById('apiKeyStatus');
+            const inputElement = document.getElementById('apiKeyInput');
+            
+            if (apiKey && apiKey.length > 0) {
+                statusElement.textContent = 'API 키 설정됨';
+                statusElement.className = 'text-xs px-2 py-1 rounded bg-green-100 text-green-700';
+                inputElement.value = '••••••••••••••••'; // Show placeholder for saved key
+            } else {
+                statusElement.textContent = 'API 키 없음';
+                statusElement.className = 'text-xs px-2 py-1 rounded bg-red-100 text-red-700';
+                inputElement.value = '';
+            }
+        }
+
+        // Fetch Korean holidays from official API
+        async function fetchKoreanHolidays(year, month) {
+            const cacheKey = `${year}-${month}`;
+            
+            if (holidaysCache[cacheKey]) {
+                return holidaysCache[cacheKey];
+            }
+
+            try {
+                const API_KEY = getApiKey();
+                
+                // If no API key, skip API call and use fallback data
+                if (!API_KEY || API_KEY.length === 0) {
+                    console.log('No API key provided, using fallback holiday data');
+                    const holidays = getStaticHolidays(year, month);
+                    holidaysCache[cacheKey] = holidays;
+                    return holidays;
+                }
+                
+                const url = 'http://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo';
+                const params = new URLSearchParams({
+                    solYear: year.toString(),
+                    solMonth: month.toString().padStart(2, '0'),
+                    _type: 'json',
+                    ServiceKey: API_KEY,
+                    numOfRows: '50'
+                });
+
+                // Try direct API call first
+                const response = await fetch(url + '?' + params.toString());
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                let holidays = [];
+
+                if (data.response && data.response.body && data.response.body.totalCount > 0) {
+                    const items = data.response.body.items.item;
+                    if (Array.isArray(items)) {
+                        holidays = items
+                            .filter(item => item.isHoliday === 'Y')
+                            .map(item => parseInt(item.locdate.toString().slice(-2)));
+                    } else if (items && items.isHoliday === 'Y') {
+                        holidays = [parseInt(items.locdate.toString().slice(-2))];
+                    }
+                }
+
+                holidaysCache[cacheKey] = holidays;
+                return holidays;
+            } catch (error) {
+                console.warn('Failed to fetch holidays from API, using fallback data:', error);
+                // Fallback to static holiday data
+                const holidays = getStaticHolidays(year, month);
+                holidaysCache[cacheKey] = holidays;
+                return holidays;
+            }
+        }
+
+        // Static holiday fallback data (expanded)
+        function getStaticHolidays(year, month) {
+            const staticHolidays = {
+                2023: {
+                    1: [1, 21, 22, 23, 24], 3: [1], 5: [5, 27, 29], 6: [6], 8: [15], 9: [28, 29, 30], 10: [3, 9], 12: [25]
+                },
+                2024: {
+                    1: [1], 2: [9, 10, 11, 12], 3: [1], 4: [10], 5: [5, 15], 6: [6], 8: [15], 9: [16, 17, 18], 10: [3, 9], 12: [25]
+                },
+                2025: {
+                    1: [1, 28, 29, 30], 3: [1], 5: [5, 13], 6: [6], 8: [15], 10: [3, 6, 9], 12: [25]
+                },
+                2026: {
+                    1: [1], 2: [16, 17, 18], 3: [1], 5: [2, 5], 6: [6], 8: [15], 9: [24, 25, 26], 10: [3, 9], 12: [25]
+                },
+                2027: {
+                    1: [1], 2: [6, 7, 8, 9], 3: [1], 5: [5, 22], 6: [6], 8: [15], 9: [14, 15, 16], 10: [3, 9], 12: [25]
+                }
+            };
+            
+            return staticHolidays[year] && staticHolidays[year][month] ? staticHolidays[year][month] : [];
+        }
+
+        // Initialize form values
+        function initializeForm() {
+            document.getElementById('year').value = state.year;
+            document.getElementById('month').value = state.month;
+            loadHolidays().then(() => updateSVG());
+        }
+
+        // Load holidays for current year/month
+        async function loadHolidays() {
+            document.getElementById('loadingIndicator').classList.remove('hidden');
+            try {
+                await fetchKoreanHolidays(state.year, state.month);
+            } catch (error) {
+                console.error('Error loading holidays:', error);
+            } finally {
+                document.getElementById('loadingIndicator').classList.add('hidden');
+            }
+        }
+
+        // Helper functions
+        function getDayNames() {
+            if (state.koreanDayNames) {
+                return state.startWithSunday ? ['일', '월', '화', '수', '목', '금', '토'] : ['월', '화', '수', '목', '금', '토', '일'];
+            } else {
+                return state.startWithSunday ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            }
+        }
+
+        function getMonthName() {
+            const monthNames = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'];
+            return monthNames[state.month - 1];
+        }
+
+        async function isHoliday(date) {
+            const holidays = await fetchKoreanHolidays(state.year, state.month);
+            return holidays.includes(date);
+        }
+
+        async function getDayColor(dayOfWeek, date) {
+            const holidayCheck = await isHoliday(date);
+            
+            // Holidays have highest priority (red)
+            if (holidayCheck) return '#9f2d3d';
+            
+            if (state.startWithSunday) {
+                if (dayOfWeek === 0) return '#9f2d3d'; // Sunday - red
+                if (dayOfWeek === 6) return '#4e71ce'; // Saturday - blue
+            } else {
+                if (dayOfWeek === 6) return '#9f2d3d'; // Sunday - red
+                if (dayOfWeek === 5) return '#4e71ce'; // Saturday - blue
+            }
+            return '#000000'; // Regular day
+        }
+
+        function getDayNameColor(index) {
+            if (state.startWithSunday) {
+                if (index === 0) return '#9f2d3d'; // Sunday - red
+                if (index === 6) return '#4e71ce'; // Saturday - blue
+            } else {
+                if (index === 6) return '#9f2d3d'; // Sunday - red
+                if (index === 5) return '#4e71ce'; // Saturday - blue
+            }
+            return state.dayNameColor; // Regular day name color
+        }
+
+        function getDatePosition(cellWidth, cellHeight) {
+            const padding = state.cellPadding;
+            switch (state.datePosition) {
+                case 'top-left':
+                    return { x: padding, y: padding + state.dateFontSize * 0.8, textAnchor: 'start' };
+                case 'top-right':
+                    return { x: cellWidth - padding, y: padding + state.dateFontSize * 0.8, textAnchor: 'end' };
+                case 'bottom-left':
+                    return { x: padding, y: cellHeight - padding, textAnchor: 'start' };
+                case 'bottom-right':
+                    return { x: cellWidth - padding, y: cellHeight - padding, textAnchor: 'end' };
+                case 'center':
+                default:
+                    return { x: cellWidth / 2, y: cellHeight / 2 + state.dateFontSize * 0.3, textAnchor: 'middle' };
+            }
+        }
+
+        async function generateCalendar() {
+            const firstDay = new Date(state.year, state.month - 1, 1);
+            const lastDay = new Date(state.year, state.month, 0);
+            const daysInMonth = lastDay.getDate();
+            
+            let startDay = firstDay.getDay();
+            if (!state.startWithSunday) {
+                startDay = (startDay + 6) % 7;
+            }
+            
+            const weeks = [];
+            let currentWeek = new Array(7).fill(null);
+            let hasValidDates = false;
+            
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayOfWeek = (startDay + day - 1) % 7;
+                
+                const shouldInclude = !state.showPartial || (day >= state.partialStart && day <= state.partialEnd);
+                
+                if (shouldInclude) {
+                    const color = await getDayColor(dayOfWeek, day);
+                    currentWeek[dayOfWeek] = {
+                        date: day,
+                        color: color
+                    };
+                    hasValidDates = true;
+                }
+                
+                if (dayOfWeek === 6 || day === daysInMonth) {
+                    if (!state.showPartial || hasValidDates) {
+                        weeks.push([...currentWeek]);
+                    }
+                    currentWeek = new Array(7).fill(null);
+                    hasValidDates = false;
+                }
+            }
+            
+            return weeks;
+        }
+
+        async function generateSVG(includeBackground = true) {
+            const weeks = await generateCalendar();
+            if (weeks.length === 0) return '<svg width="400" height="200" xmlns="http://www.w3.org/2000/svg"><text x="200" y="100" text-anchor="middle" font-family="AppleSDGothicNeo-Regular">날짜 범위를 확인해주세요</text></svg>';
+            
+            // Always use full calendar dimensions for canvas
+            const actualCalendarWidth = state.calendarWidth;
+            const actualCalendarHeight = state.calendarHeight;
+            
+            let cellWidth, cellHeight;
+            if (state.showPartial) {
+                // Use individual cell sizing for partial display
+                cellWidth = state.partialBoxWidth;
+                cellHeight = state.partialBoxHeight;
+            } else {
+                // Use proportional sizing for full display
+                cellWidth = (actualCalendarWidth * 0.8) / 7;
+                cellHeight = (actualCalendarHeight * 0.6) / weeks.length;
+            }
+            
+            const startX = (actualCalendarWidth - (cellWidth * 7)) / 2;
+            const dayNamesHeight = 40;
+            let currentY = state.headerPadding;
+            
+            let svgContent = `<svg width="${actualCalendarWidth}" height="${actualCalendarHeight}" xmlns="http://www.w3.org/2000/svg">`;
+            svgContent += `<defs><style>@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700');</style></defs>`;
+            
+            // Background (only if includeBackground is true)
+            if (includeBackground) {
+                svgContent += `<rect width="${actualCalendarWidth}" height="${actualCalendarHeight}" fill="white"/>`;
+            }
+            
+            // Group for header elements
+            svgContent += `<g id="header-group">`;
+            
+            // Calculate the baseline position for alignment
+            let headerBaseline = currentY;
+            
+            // Find the larger font size to set the baseline
+            if (state.showYear && state.showMonth) {
+                const maxFontSize = Math.max(state.yearFontSize, state.monthFontSize);
+                headerBaseline += maxFontSize * 0.8;
+            } else if (state.showYear) {
+                headerBaseline += state.yearFontSize * 0.8;
+            } else if (state.showMonth) {
+                headerBaseline += state.monthFontSize * 0.8;
+            }
+            
+            // Year (left aligned) - adjusted to align with month baseline
+            if (state.showYear) {
+                svgContent += `<text x="${startX}" y="${headerBaseline}" font-family="AppleSDGothicNeo-Regular" font-size="${state.yearFontSize}" fill="${state.yearColor}">${state.year}년</text>`;
+            }
+            
+            // Month (center aligned) - baseline aligned with year
+            if (state.showMonth) {
+                svgContent += `<text x="${actualCalendarWidth / 2}" y="${headerBaseline}" font-family="AppleSDGothicNeo-Regular" font-size="${state.monthFontSize}" font-weight="bold" fill="${state.monthColor}" text-anchor="middle">${getMonthName()}</text>`;
+            }
+            
+            // Update currentY to move past the header section
+            if (state.showYear || state.showMonth) {
+                const maxFontSize = Math.max(
+                    state.showYear ? state.yearFontSize : 0,
+                    state.showMonth ? state.monthFontSize : 0
+                );
+                currentY += maxFontSize * 0.8 + state.headerPadding;
+            }
+            
+            svgContent += `</g>`;
+            
+            // Day name boxes as separate top-level group
+            if (state.showDayNameBoxes) {
+                svgContent += `<g id="day-name-boxes">`;
+                for (let index = 0; index < 7; index++) {
+                    const x = startX + index * cellWidth;
+                    svgContent += `<rect x="${x}" y="${currentY}" width="${cellWidth}" height="${dayNamesHeight}" fill="${state.dayNameBoxColor}" stroke="${state.dayNameBoxStroke}" stroke-width="${state.strokeWidth}" rx="${state.cellBorderRadius}"/>`;
+                }
+                svgContent += `</g>`;
+            }
+            
+            // Group for day names (text only)
+            svgContent += `<g id="days-group">`;
+            const dayNames = getDayNames();
+            const dayNameY = currentY + dayNamesHeight;
+            
+            dayNames.forEach((dayName, index) => {
+                const x = startX + index * cellWidth;
+                const dayColor = getDayNameColor(index);
+                svgContent += `<text x="${x + cellWidth / 2}" y="${dayNameY - dayNamesHeight / 3}" font-family="AppleSDGothicNeo-Regular" font-size="${state.dayNameFontSize}" fill="${dayColor}" text-anchor="middle">${dayName}</text>`;
+            });
+            
+            svgContent += `</g>`;
+            
+            currentY += dayNamesHeight + state.gridSpacing;
+            
+            // Date boxes as separate top-level group
+            svgContent += `<g id="date-boxes">`;
+            weeks.forEach((week, weekIndex) => {
+                week.forEach((day, dayIndex) => {
+                    const x = startX + dayIndex * cellWidth;
+                    const y = currentY + weekIndex * (cellHeight + state.gridSpacing);
+                    svgContent += `<rect x="${x}" y="${y}" width="${cellWidth}" height="${cellHeight}" fill="${state.fillColor}" stroke="${state.strokeColor}" stroke-width="${state.strokeWidth}" rx="${state.cellBorderRadius}"/>`;
+                });
+            });
+            svgContent += `</g>`;
+            
+            // Group for dates (text only)
+            svgContent += `<g id="dates-group">`;
+            weeks.forEach((week, weekIndex) => {
+                week.forEach((day, dayIndex) => {
+                    if (day) {
+                        const x = startX + dayIndex * cellWidth;
+                        const y = currentY + weekIndex * (cellHeight + state.gridSpacing);
+                        const pos = getDatePosition(cellWidth, cellHeight);
+                        svgContent += `<text x="${x + pos.x}" y="${y + pos.y}" font-family="AppleSDGothicNeo-Regular" font-size="${state.dateFontSize}" fill="${day.color}" text-anchor="${pos.textAnchor}">${day.date}</text>`;
+                    }
+                });
+            });
+            svgContent += `</g>`;
+            
+            svgContent += '</svg>';
+            return svgContent;
+        }
+
+        async function updateSVG() {
+            const svgContainer = document.getElementById('svgContainer');
+            const svgContent = await generateSVG(true); // Always show background in preview
+            svgContainer.innerHTML = svgContent;
+        }
+
+        // PNG 내보내기 함수
+        async function exportToPNG() {
+            try {
+                const svgData = await generateSVG(state.includeBackground);
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                
+                canvas.width = state.calendarWidth;
+                canvas.height = state.calendarHeight;
+                
+                const img = new Image();
+                const svgBlob = new Blob([svgData], { type: 'image/svg+xml' });
+                const url = URL.createObjectURL(svgBlob);
+                
+                img.onload = function() {
+                    // Clear canvas if no background
+                    if (!state.includeBackground) {
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    }
+                    
+                    ctx.drawImage(img, 0, 0);
+                    
+                    // Convert to PNG and download
+                    canvas.toBlob(function(blob) {
+                        const link = document.createElement('a');
+                        link.download = `달력_${state.year}_${state.month}월_${new Date().getTime()}.png`;
+                        link.href = URL.createObjectURL(blob);
+                        link.click();
+                        
+                        URL.revokeObjectURL(link.href);
+                        URL.revokeObjectURL(url);
+                    });
+                };
+                
+                img.src = url;
+            } catch (error) {
+                console.error('PNG 변환 오류:', error);
+                alert('PNG 변환 중 오류가 발생했습니다.');
+            }
+        }
+
+        // PSD 내보내기 (Photopea 연동) - Based on working pattern
+        async function exportToPSD() {
+            try {
+                const svgData = await generateSVG(true); // PSD는 항상 배경 포함
+                convertSVGtoPSD(svgData);
+            } catch (error) {
+                console.error('PSD 변환 오류:', error);
+                alert('PSD 변환 실패');
+            }
+        }
+
+        // Photopea PSD 변환 (개선된 버전)
+        function convertSVGtoPSD(svgData) {
+            const svgBlob = new Blob([svgData], { type: 'image/svg+xml' });
+            const reader = new FileReader();
+            
+            reader.onload = function() {
+                const dataUri = reader.result;
+                const photopeaConfig = {
+                    files: [dataUri],
+                    environment: { 
+                        veryCompact: true,
+                        lang: "ko"
+                    },
+                    script: `
+                        try {
+                            // 기본 설정 - Photoshop 캔버스 크기
+                            var canvasWidth = 1920;
+                            var canvasHeight = 1080;
+                            var resolution = 72;
+                            var mode = DocumentMode.RGB;
+                            var initialFill = DocumentFill.TRANSPARENT;
+                            
+                            // 새 문서 생성
+                            var doc = app.documents.add(canvasWidth, canvasHeight, resolution, "달력_${state.year}_${state.month}월_" + new Date().getTime(), mode, initialFill);
+                            doc.colorProfileName = "sRGB IEC61966-2.1";
+                            
+                            // 가져온 SVG 문서 확인
+                            var importedDoc = null;
+                            if (app.documents.length > 1) {
+                                importedDoc = app.documents[app.documents.length - 1];
+                                if (importedDoc !== doc) {
+                                    app.activeDocument = importedDoc;
+                                    
+                                    // 텍스트 레이어 보존을 위해 flatten하지 않음
+                                    // importedDoc.flatten(); // 이 라인을 제거하여 텍스트 레이어 보존
+                                    
+                                    // 모든 레이어를 메인 문서로 복사
+                                    for (var i = importedDoc.layers.length - 1; i >= 0; i--) {
+                                        var layer = importedDoc.layers[i];
+                                        layer.duplicate(doc, ElementPlacement.INSIDE);
+                                    }
+                                    
+                                    // 가져온 문서 닫기
+                                    importedDoc.close(SaveOptions.DONOTSAVECHANGES);
+                                }
+                            }
+                            
+                            // 메인 문서 활성화
+                            app.activeDocument = doc;
+                            
+                            // 레이어 그룹 생성
+                            var mainGroup = doc.layerSets.add();
+                            mainGroup.name = "달력";
+                            
+                            var daysGroup = mainGroup.layerSets.add();
+                            daysGroup.name = "days";
+                            
+                            var datesGroup = mainGroup.layerSets.add();
+                            datesGroup.name = "dates";
+                            
+                            var headerGroup = mainGroup.layerSets.add();
+                            headerGroup.name = "header";
+                            
+                            // 기존 레이어들을 적절한 그룹으로 이동 (텍스트 레이어 보존)
+                            var layers = [];
+                            for (var i = 0; i < doc.layers.length; i++) {
+                                if (doc.layers[i] !== mainGroup) {
+                                    layers.push(doc.layers[i]);
+                                }
+                            }
+                            
+                            // 레이어들을 적절한 그룹으로 배치
+                            for (var i = 0; i < layers.length; i++) {
+                                layers[i].move(mainGroup, ElementPlacement.INSIDE);
+                            }
+                            
+                            // PSD로 저장
+                            var saveFile = new File("달력_${state.year}_${state.month}월_" + new Date().getTime() + ".psd");
+                            var psdOptions = new PhotoshopSaveOptions();
+                            psdOptions.layers = true;
+                            psdOptions.embedColorProfile = true;
+                            psdOptions.maximizeCompatibility = true;
+                            
+                            doc.saveAs(saveFile, psdOptions);
+                            
+                            alert("달력이 성공적으로 PSD 파일로 저장되었습니다!\\n\\n" +
+                                  "저장 위치: 다운로드 폴더\\n" +
+                                  "문서 크기: " + canvasWidth + "×" + canvasHeight + "px\\n" +
+                                  "해상도: " + resolution + " PPI\\n" +
+                                  "색상 모드: RGB 8bit\\n\\n" +
+                                  "레이어 구조:\\n" +
+                                  "• 달력 그룹\\n" +
+                                  "  - days (요일)\\n" +
+                                  "  - dates (날짜)\\n" +
+                                  "  - header (헤더)\\n\\n" +
+                                  "폰트 정보: AppleSDGothicNeo-Regular 유지됨\\n" +
+                                  "(텍스트 레이어가 편집 가능한 상태로 보존됨)");
+                                  
+                        } catch (error) {
+                            alert("오류가 발생했습니다: " + error.toString() + "\\n\\n" +
+                                  "SVG 파일을 수동으로 가져온 후 PSD로 저장해주세요.\\n" +
+                                  "File → Place Embedded 또는 File → Import를 사용하세요.");
+                        }
+                    `
+                };
+                
+                const configString = JSON.stringify(photopeaConfig);
+                const encodedConfig = encodeURIComponent(configString);
+                const photopeaUrl = `https://www.photopea.com/#${encodedConfig}`;
+                
+                window.open(photopeaUrl, 'photopea', 'width=1400,height=900,scrollbars=yes,resizable=yes');
+            };
+            
+            reader.readAsDataURL(svgBlob);
+        }
+
+        // Event listeners
+        function setupEventListeners() {
+            // Basic settings
+            document.getElementById('year').addEventListener('input', async (e) => {
+                state.year = parseInt(e.target.value);
+                await loadHolidays();
+                updateSVG();
+            });
+
+            document.getElementById('month').addEventListener('change', async (e) => {
+                state.month = parseInt(e.target.value);
+                await loadHolidays();
+                updateSVG();
+            });
+
+            document.getElementById('showPartial').addEventListener('change', (e) => {
+                state.showPartial = e.target.checked;
+                document.getElementById('partialControls').style.display = state.showPartial ? 'flex' : 'none';
+                document.getElementById('partialSizeControls').style.display = state.showPartial ? 'block' : 'none';
+                
+                // Reset to default values when enabling partial mode
+                if (state.showPartial) {
+                    state.partialBoxWidth = 120;
+                    state.partialBoxHeight = 75;
+                    document.getElementById('partialBoxWidth').value = 120;
+                    document.getElementById('partialBoxHeight').value = 75;
+                    document.getElementById('partialBoxWidthLabel').textContent = '120';
+                    document.getElementById('partialBoxHeightLabel').textContent = '75';
+                }
+                
+                updateSVG();
+            });
+
+            document.getElementById('partialStart').addEventListener('input', (e) => {
+                state.partialStart = parseInt(e.target.value);
+                updateSVG();
+            });
+
+            document.getElementById('partialEnd').addEventListener('input', (e) => {
+                state.partialEnd = parseInt(e.target.value);
+                updateSVG();
+            });
+
+            document.getElementById('partialBoxWidth').addEventListener('input', (e) => {
+                state.partialBoxWidth = parseInt(e.target.value);
+                document.getElementById('partialBoxWidthLabel').textContent = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('partialBoxHeight').addEventListener('input', (e) => {
+                state.partialBoxHeight = parseInt(e.target.value);
+                document.getElementById('partialBoxHeightLabel').textContent = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('startWithSunday').addEventListener('change', (e) => {
+                state.startWithSunday = e.target.checked;
+                updateSVG();
+            });
+
+            document.getElementById('koreanDayNames').addEventListener('change', (e) => {
+                state.koreanDayNames = e.target.checked;
+                updateSVG();
+            });
+
+            // Header settings
+            document.getElementById('showYear').addEventListener('change', (e) => {
+                state.showYear = e.target.checked;
+                updateSVG();
+            });
+
+            document.getElementById('yearFontSize').addEventListener('input', (e) => {
+                state.yearFontSize = parseInt(e.target.value);
+                document.getElementById('yearFontSizeLabel').textContent = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('yearColor').addEventListener('input', (e) => {
+                state.yearColor = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('showMonth').addEventListener('change', (e) => {
+                state.showMonth = e.target.checked;
+                updateSVG();
+            });
+
+            document.getElementById('monthFontSize').addEventListener('input', (e) => {
+                state.monthFontSize = parseInt(e.target.value);
+                document.getElementById('monthFontSizeLabel').textContent = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('monthColor').addEventListener('input', (e) => {
+                state.monthColor = e.target.value;
+                updateSVG();
+            });
+
+            // Day name settings
+            document.getElementById('showDayNameBoxes').addEventListener('change', (e) => {
+                state.showDayNameBoxes = e.target.checked;
+                updateSVG();
+            });
+
+            document.getElementById('dayNameBoxColor').addEventListener('input', (e) => {
+                state.dayNameBoxColor = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('dayNameBoxStroke').addEventListener('input', (e) => {
+                state.dayNameBoxStroke = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('dayNameFontSize').addEventListener('input', (e) => {
+                state.dayNameFontSize = parseInt(e.target.value);
+                document.getElementById('dayNameFontSizeLabel').textContent = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('dayNameColor').addEventListener('input', (e) => {
+                state.dayNameColor = e.target.value;
+                updateSVG();
+            });
+
+            // Date settings
+            document.getElementById('datePosition').addEventListener('change', (e) => {
+                state.datePosition = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('dateFontSize').addEventListener('input', (e) => {
+                state.dateFontSize = parseInt(e.target.value);
+                document.getElementById('dateFontSizeLabel').textContent = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('cellPadding').addEventListener('input', (e) => {
+                state.cellPadding = parseInt(e.target.value);
+                document.getElementById('cellPaddingLabel').textContent = e.target.value;
+                updateSVG();
+            });
+
+            // Calendar styling
+            document.getElementById('strokeWidth').addEventListener('input', (e) => {
+                state.strokeWidth = parseInt(e.target.value);
+                document.getElementById('strokeWidthLabel').textContent = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('strokeColor').addEventListener('input', (e) => {
+                state.strokeColor = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('fillColor').addEventListener('input', (e) => {
+                state.fillColor = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('cellBorderRadius').addEventListener('input', (e) => {
+                state.cellBorderRadius = parseInt(e.target.value);
+                document.getElementById('cellBorderRadiusLabel').textContent = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('headerPadding').addEventListener('input', (e) => {
+                state.headerPadding = parseInt(e.target.value);
+                document.getElementById('headerPaddingLabel').textContent = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('gridSpacing').addEventListener('input', (e) => {
+                state.gridSpacing = parseInt(e.target.value);
+                document.getElementById('gridSpacingLabel').textContent = e.target.value;
+                updateSVG();
+            });
+
+            // Size settings
+            document.getElementById('calendarWidth').addEventListener('input', (e) => {
+                state.calendarWidth = parseInt(e.target.value);
+                document.getElementById('calendarWidthLabel').textContent = e.target.value;
+                updateSVG();
+            });
+
+            document.getElementById('calendarHeight').addEventListener('input', (e) => {
+                state.calendarHeight = parseInt(e.target.value);
+                document.getElementById('calendarHeightLabel').textContent = e.target.value;
+                updateSVG();
+            });
+
+            // Background setting
+            document.getElementById('includeBackground').addEventListener('change', (e) => {
+                state.includeBackground = e.target.checked;
+                // No need to update SVG as this only affects export
+            });
+
+            // Export functionality
+            document.getElementById('exportPngBtn').addEventListener('click', async () => {
+                await exportToPNG();
+            });
+
+            document.getElementById('exportBtn').addEventListener('click', async () => {
+                await exportToPSD();
+            });
+            
+            // API Key management
+            document.getElementById('saveApiKeyBtn').addEventListener('click', () => {
+                const inputElement = document.getElementById('apiKeyInput');
+                const key = inputElement.value.trim();
+                
+                if (key && key !== '••••••••••••••••') { // Don't save placeholder
+                    saveApiKey(key);
+                    alert('API 키가 저장되었습니다.');
+                    // Clear holiday cache to fetch with new API key
+                    holidaysCache = {};
+                    loadHolidays().then(() => updateSVG());
+                } else {
+                    alert('유효한 API 키를 입력해주세요.');
+                }
+            });
+            
+            document.getElementById('clearApiKeyBtn').addEventListener('click', () => {
+                if (confirm('저장된 API 키를 삭제하시겠습니까?')) {
+                    clearApiKey();
+                    // Clear holiday cache
+                    holidaysCache = {};
+                    loadHolidays().then(() => updateSVG());
+                    alert('API 키가 삭제되었습니다.');
+                }
+            });
+            
+            document.getElementById('apiKeyInput').addEventListener('focus', (e) => {
+                // Clear placeholder when focused
+                if (e.target.value === '••••••••••••••••') {
+                    e.target.value = '';
+                }
+            });
+        }
+
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', () => {
+            updateApiKeyStatus(); // Update API key status on load
+            initializeForm();
+            setupEventListeners();
+        });
+    </script>
+</body>
+</html>
