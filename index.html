@@ -37,6 +37,7 @@
             margin-bottom: 0.5rem;
         }
     </style>
+    <script src="lib/svg2psd.js"></script>
 </head>
 <body class="bg-gray-50 min-h-screen">
     <div class="p-4">
@@ -788,131 +789,15 @@
             }
         }
 
-        // PSD 내보내기 (Photopea 연동) - Based on working pattern
+        // PSD 내보내기 (브라우저에서 바로 생성 - 셰이프/텍스트 레이어 유지)
         async function exportToPSD() {
             try {
                 const svgData = await generateSVG(true); // PSD는 항상 배경 포함
-                convertSVGtoPSD(svgData);
+                await SVGtoPSD.download(svgData, `달력_${state.year}_${state.month}월.psd`);
             } catch (error) {
                 console.error('PSD 변환 오류:', error);
-                alert('PSD 변환 실패');
+                alert('PSD 변환 실패: ' + error.message);
             }
-        }
-
-        // Photopea PSD 변환 (개선된 버전)
-        function convertSVGtoPSD(svgData) {
-            const svgBlob = new Blob([svgData], { type: 'image/svg+xml' });
-            const reader = new FileReader();
-            
-            reader.onload = function() {
-                const dataUri = reader.result;
-                const photopeaConfig = {
-                    files: [dataUri],
-                    environment: { 
-                        veryCompact: true,
-                        lang: "ko"
-                    },
-                    script: `
-                        try {
-                            // 기본 설정 - Photoshop 캔버스 크기
-                            var canvasWidth = 1920;
-                            var canvasHeight = 1080;
-                            var resolution = 72;
-                            var mode = DocumentMode.RGB;
-                            var initialFill = DocumentFill.TRANSPARENT;
-                            
-                            // 새 문서 생성
-                            var doc = app.documents.add(canvasWidth, canvasHeight, resolution, "달력_${state.year}_${state.month}월_" + new Date().getTime(), mode, initialFill);
-                            doc.colorProfileName = "sRGB IEC61966-2.1";
-                            
-                            // 가져온 SVG 문서 확인
-                            var importedDoc = null;
-                            if (app.documents.length > 1) {
-                                importedDoc = app.documents[app.documents.length - 1];
-                                if (importedDoc !== doc) {
-                                    app.activeDocument = importedDoc;
-                                    
-                                    // 텍스트 레이어 보존을 위해 flatten하지 않음
-                                    // importedDoc.flatten(); // 이 라인을 제거하여 텍스트 레이어 보존
-                                    
-                                    // 모든 레이어를 메인 문서로 복사
-                                    for (var i = importedDoc.layers.length - 1; i >= 0; i--) {
-                                        var layer = importedDoc.layers[i];
-                                        layer.duplicate(doc, ElementPlacement.INSIDE);
-                                    }
-                                    
-                                    // 가져온 문서 닫기
-                                    importedDoc.close(SaveOptions.DONOTSAVECHANGES);
-                                }
-                            }
-                            
-                            // 메인 문서 활성화
-                            app.activeDocument = doc;
-                            
-                            // 레이어 그룹 생성
-                            var mainGroup = doc.layerSets.add();
-                            mainGroup.name = "달력";
-                            
-                            var daysGroup = mainGroup.layerSets.add();
-                            daysGroup.name = "days";
-                            
-                            var datesGroup = mainGroup.layerSets.add();
-                            datesGroup.name = "dates";
-                            
-                            var headerGroup = mainGroup.layerSets.add();
-                            headerGroup.name = "header";
-                            
-                            // 기존 레이어들을 적절한 그룹으로 이동 (텍스트 레이어 보존)
-                            var layers = [];
-                            for (var i = 0; i < doc.layers.length; i++) {
-                                if (doc.layers[i] !== mainGroup) {
-                                    layers.push(doc.layers[i]);
-                                }
-                            }
-                            
-                            // 레이어들을 적절한 그룹으로 배치
-                            for (var i = 0; i < layers.length; i++) {
-                                layers[i].move(mainGroup, ElementPlacement.INSIDE);
-                            }
-                            
-                            // PSD로 저장
-                            var saveFile = new File("달력_${state.year}_${state.month}월_" + new Date().getTime() + ".psd");
-                            var psdOptions = new PhotoshopSaveOptions();
-                            psdOptions.layers = true;
-                            psdOptions.embedColorProfile = true;
-                            psdOptions.maximizeCompatibility = true;
-                            
-                            doc.saveAs(saveFile, psdOptions);
-                            
-                            alert("달력이 성공적으로 PSD 파일로 저장되었습니다!\\n\\n" +
-                                  "저장 위치: 다운로드 폴더\\n" +
-                                  "문서 크기: " + canvasWidth + "×" + canvasHeight + "px\\n" +
-                                  "해상도: " + resolution + " PPI\\n" +
-                                  "색상 모드: RGB 8bit\\n\\n" +
-                                  "레이어 구조:\\n" +
-                                  "• 달력 그룹\\n" +
-                                  "  - days (요일)\\n" +
-                                  "  - dates (날짜)\\n" +
-                                  "  - header (헤더)\\n\\n" +
-                                  "폰트 정보: AppleSDGothicNeo-Regular 유지됨\\n" +
-                                  "(텍스트 레이어가 편집 가능한 상태로 보존됨)");
-                                  
-                        } catch (error) {
-                            alert("오류가 발생했습니다: " + error.toString() + "\\n\\n" +
-                                  "SVG 파일을 수동으로 가져온 후 PSD로 저장해주세요.\\n" +
-                                  "File → Place Embedded 또는 File → Import를 사용하세요.");
-                        }
-                    `
-                };
-                
-                const configString = JSON.stringify(photopeaConfig);
-                const encodedConfig = encodeURIComponent(configString);
-                const photopeaUrl = `https://www.photopea.com/#${encodedConfig}`;
-                
-                window.open(photopeaUrl, 'photopea', 'width=1400,height=900,scrollbars=yes,resizable=yes');
-            };
-            
-            reader.readAsDataURL(svgBlob);
         }
 
         // Event listeners
